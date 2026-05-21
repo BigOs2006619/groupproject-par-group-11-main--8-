@@ -1,0 +1,215 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Vet Clinic Registration – Dwight Doggy Donors</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+</head>
+
+<body>
+    <!-- ── Header ──────────────────────────────────────────────────────── -->
+    <div class="site-header">
+        <h1><a href="/">Dwight Doggy Donors</a></h1>
+        <div class="header-user">
+            {% if user.is_authenticated %}
+    <span id="user-display">{{ user.first_name }}</span>
+    <a href="#" id="logout-btn">Logout</a>
+{% else %}
+    <span id="user-display">Guest</span>
+    <a href="#" id="login-btn">Login</a>
+{% endif %}
+        </div>
+    </div>
+
+    <!-- ── Navigation ──────────────────────────────────────────────────── -->
+    <div class="header-nav">
+        <nav>
+            <ul>
+                <li><a href="{% url 'register_dog_owner' %}">Dog Owner Registration</a></li>
+                <li><a href="{% url 'register_vet_clinic' %}" class="active">Vet Clinic Registration</a></li>
+            </ul>
+        </nav>
+    </div>
+
+    <!-- ── Server-side messages (Django) ───────────────────────────────── -->
+    {% if messages %}
+        <div class="error-notification">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- ── Form ────────────────────────────────────────────────────────── -->
+    <div class="form">
+        <form id="vet-clinic-registration" method="post" novalidate>
+            {% csrf_token %}
+
+            <h3>Clinic Details</h3>
+
+            <!-- Clinic Name -->
+            <label for="clinic-name"><b>Clinic Name</b></label>
+            {{ form.clinic_name }}
+            <span class="error-msg" id="clinic-name-error">
+                {% for error in form.clinic_name.errors %}{{ error }}{% endfor %}
+            </span>
+
+            <!-- Clinic Contact Details -->
+            <label for="clinic-contact"><b>Clinic Contact Details</b></label>
+            {{ form.clinic_contact_details }}
+            <span class="error-msg" id="clinic-contact-error">
+                {% for error in form.clinic_contact_details.errors %}{{ error }}{% endfor %}
+            </span>
+
+            <h3>Login Credentials</h3>
+
+            <!-- Email -->
+            <label for="email"><b>Email Address</b> <small>(used as username)</small></label>
+            {{ form.email }}
+            <span class="error-msg" id="email-error">
+                {% for error in form.email.errors %}{{ error }}{% endfor %}
+            </span>
+
+            <!-- Password -->
+            <label for="password"><b>Password</b></label>
+            {{ form.password1 }}
+            <span class="error-msg" id="password-error">
+                {% for error in form.password1.errors %}{{ error }}{% endfor %}
+            </span>
+
+            <!-- Confirm Password -->
+            <label for="confirm-password"><b>Confirm Password</b></label>
+            {{ form.password2 }}
+            <span class="error-msg" id="confirm-password-error">
+                {% for error in form.password2.errors %}{{ error }}{% endfor %}
+            </span>
+
+            <button type="submit">Register Clinic</button>
+        </form>
+
+        <p style="text-align:center; margin-top:16px; font-size:0.9rem;">
+    Already have an account? <a href="#" style="color:skyblue;">Login here</a>
+</p>
+
+    </div>
+
+    <!-- ── Footer ──────────────────────────────────────────────────────── -->
+    <div class="site-footer">
+        <p>&copy; 2026 Dwight Doggy Donors. All rights reserved.</p>
+        <a href="/pages/contact-us.html">Contact Us</a>
+    </div>
+
+    <!-- ── Shared validation helpers ───────────────────────────────────── -->
+    <script src="{% static 'js/validation.js' %}"></script>
+
+    <!-- ── Vet clinic client-side validation ───────────────────────────── -->
+    <script>
+        // ── Helper: attach phone-or-email filter ───────────────────────
+        // Clinic contact may be a phone number (digits / +) or an email —
+        // so we only strip characters that are invalid in BOTH formats.
+        // We leave validation to the blur handler instead of stripping on input.
+
+        // ── Field validators ───────────────────────────────────────────
+
+        function validateClinicField(fieldId) {
+            clearError(fieldId);
+
+            switch (fieldId) {
+
+                case 'clinic-name': {
+                    const value = document.getElementById('clinic-name').value.trim();
+                    if (!isNotEmpty(value))
+                        showError(fieldId, 'Clinic name is required.');
+                    else if (!isValidLength(value, 2, 100))
+                        showError(fieldId, 'Clinic name must be between 2 and 100 characters.');
+                    break;
+                }
+
+                case 'clinic-contact': {
+                    const value = document.getElementById('clinic-contact').value.trim();
+                    if (!isNotEmpty(value)) {
+                        showError(fieldId, 'Clinic contact details are required.');
+                    } else {
+                        // Accept Australian phone (10 digits starting with 0) OR valid email
+                        const isPhone = /^0[2-478]\d{8}$/.test(value);
+                        const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+                        if (!isPhone && !isEmail)
+                            showError(
+                                fieldId,
+                                'Enter a valid Australian phone number (e.g. 0298765432) or email address.'
+                            );
+                    }
+                    break;
+                }
+
+                case 'email': {
+                    const value = document.getElementById('email').value.trim();
+                    if (!isNotEmpty(value))
+                        showError(fieldId, 'Email address is required.');
+                    else if (!isValidEmail(value))
+                        showError(fieldId, 'Please enter a valid email address (e.g. name@example.com).');
+                    break;
+                }
+
+                case 'password': {
+                    const value = document.getElementById('password').value;
+                    if (!isNotEmpty(value))
+                        showError(fieldId, 'Password is required.');
+                    else if (!isValidLength(value, 8, 50))
+                        showError(fieldId, 'Password must be between 8 and 50 characters.');
+                    else if (!isValidStrongPassword(value))
+                        showError(
+                            fieldId,
+                            'Password must include uppercase, lowercase, number, and special character (@$!%*?&).'
+                        );
+                    // Re-validate confirm password whenever password changes
+                    const confirmVal = document.getElementById('confirm-password').value;
+                    if (confirmVal.length > 0) validateClinicField('confirm-password');
+                    break;
+                }
+
+                case 'confirm-password': {
+                    const password = document.getElementById('password').value;
+                    const confirm = document.getElementById('confirm-password').value;
+                    if (!isNotEmpty(confirm))
+                        showError(fieldId, 'Please confirm your password.');
+                    else if (!isValidConfirmPassword(password, confirm))
+                        showError(fieldId, 'Passwords do not match.');
+                    break;
+                }
+            }
+        }
+
+        // ── Attach blur listeners ──────────────────────────────────────
+        ['clinic-name', 'clinic-contact', 'email', 'password', 'confirm-password'].forEach(function (fieldId) {
+            const el = document.getElementById(fieldId);
+            if (!el) return;
+            el.addEventListener('blur', function () { validateClinicField(fieldId); });
+            el.addEventListener('input', function () { clearError(fieldId); });
+        });
+
+        // ── Submit: validate all fields before sending ─────────────────
+        document.getElementById('vet-clinic-registration').addEventListener('submit', function (event) {
+            // Run all field validators
+            ['clinic-name', 'clinic-contact', 'email', 'password', 'confirm-password']
+                .forEach(validateClinicField);
+
+            // Check for any visible error messages
+            const hasErrors = ['clinic-name', 'clinic-contact', 'email', 'password', 'confirm-password']
+                .some(function (fieldId) {
+                    const el = document.getElementById(fieldId + '-error');
+                    return el && el.textContent.trim() !== '';
+                });
+
+            if (hasErrors) {
+                event.preventDefault(); // Block form submission
+            }
+            // If no client-side errors, the form submits normally to Django
+        });
+    </script>
+</body>
+
+</html>
